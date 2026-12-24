@@ -1,174 +1,1101 @@
-﻿{% assign cfg = app.metafields.announcement_bar.settings.value %}
+﻿{% assign qc_cfg = app.metafields.quick_compare.settings.value %}
 
-{% if cfg.active == true and cfg.message != blank %}
-  {% assign msg = cfg.message %}
-  {% assign cta_text = cfg.ctaText %}
-  {% assign link_type = cfg.linkType | default: 'custom' %}
-  {% assign link_url = cfg.linkUrl %}
-  {% assign new_tab = cfg.openInNewTab %}
-  {% assign dismissible = cfg.dismissible %}
-  {% assign is_sticky = cfg.sticky %}
-  {% assign bg_color = cfg.bgColor | default: '#111827' %}
-  {% assign text_color = cfg.textColor | default: '#ffffff' %}
-  {% assign btn_bg = cfg.btnBgColor | default: '#ffffff' %}
-  {% assign btn_text = cfg.btnTextColor | default: '#111827' %}
-  {% assign font_size = cfg.fontSize | default: '14' %}
+{% if qc_cfg == blank or qc_cfg.active != false %}
+  {% assign qc_title = qc_cfg.drawerTitle | default: 'Quick Compare' %}
+  {% assign qc_compare_label = qc_cfg.compareBtnLabel | default: 'Compare' %}
+  {% assign qc_max_items = qc_cfg.maxItems | default: '3' | plus: 0 %}
+  {% if qc_max_items != 2 %}
+    {% assign qc_max_items = 3 %}
+  {% endif %}
+  {% assign qc_cta_mode = qc_cfg.ctaMode | default: 'add_to_cart' %}
+  {% assign qc_cta_label = qc_cfg.ctaLabel | default: 'Add to cart' %}
+  {% assign qc_accent = qc_cfg.accentColor | default: '#111827' %}
+  {% assign qc_surface = qc_cfg.surfaceColor | default: '#ffffff' %}
+  {% assign qc_text = qc_cfg.textColor | default: '#111827' %}
+  {% assign qc_position = qc_cfg.position | default: 'bottom-right' %}
+  {% assign qc_auto_inject = true %}
+  {% if qc_cfg.autoInjectCards == false %}
+    {% assign qc_auto_inject = false %}
+  {% endif %}
+  {% assign qc_show_pill = true %}
+  {% if qc_cfg.showFloatingTrigger == false %}
+    {% assign qc_show_pill = false %}
+  {% endif %}
+  {% assign qc_highlight_price = true %}
+  {% if qc_cfg.highlightLowestPrice == false %}
+    {% assign qc_highlight_price = false %}
+  {% endif %}
+  {% assign qc_highlight_diff = true %}
+  {% if qc_cfg.highlightDifferences == false %}
+    {% assign qc_highlight_diff = false %}
+  {% endif %}
 
-  <div
-    id="ab-top-bar"
-    role="region"
-    aria-label="Store Announcement"
-    data-msg-key="{{ msg | url_encode }}"
-    data-dismissible="{{ dismissible }}"
-    style="
-      display: none;
-      width: 100%;
-      background-color: {{ bg_color }};
-      color: {{ text_color }};
-      font-size: {{ font_size }}px;
-      line-height: 1.4;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      box-sizing: border-box;
-      z-index: 9999;
-      {% if is_sticky == true %}
-        position: sticky;
-        top: 0;
-      {% else %}
-        position: relative;
-      {% endif %}
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-    "
-  >
+  {% assign qc_show_price = true %}
+  {% assign qc_show_stock = true %}
+  {% assign qc_show_weight = true %}
+  {% assign qc_show_vendor = false %}
+  {% assign qc_show_type = false %}
+  {% assign qc_show_sku = false %}
+  {% if qc_cfg.builtinFields != blank %}
+    {% if qc_cfg.builtinFields.price == false %}{% assign qc_show_price = false %}{% endif %}
+    {% if qc_cfg.builtinFields.stock == false %}{% assign qc_show_stock = false %}{% endif %}
+    {% if qc_cfg.builtinFields.variantWeight == false %}{% assign qc_show_weight = false %}{% endif %}
+    {% if qc_cfg.builtinFields.vendor == true %}{% assign qc_show_vendor = true %}{% endif %}
+    {% if qc_cfg.builtinFields.productType == true %}{% assign qc_show_type = true %}{% endif %}
+    {% if qc_cfg.builtinFields.sku == true %}{% assign qc_show_sku = true %}{% endif %}
+  {% endif %}
+
+  {% assign qc_source_collection = blank %}
+  {% if request.page_type == 'collection' and collection != blank %}
+    {% assign qc_source_collection = collection %}
+  {% elsif request.page_type == 'product' and product != blank %}
+    {% if collection != blank %}
+      {% assign qc_source_collection = collection %}
+    {% elsif product.collections.first != blank %}
+      {% assign qc_source_collection = product.collections.first %}
+    {% endif %}
+  {% endif %}
+
+  {% if request.page_type == 'collection' or request.page_type == 'product' %}
+    <script type="application/json" id="qc-config-data">
+      {
+        "pageType": {{ request.page_type | json }},
+        "currentHandle": {% if request.page_type == 'product' and product != blank %}{{ product.handle | json }}{% else %}null{% endif %},
+        "title": {{ qc_title | json }},
+        "compareLabel": {{ qc_compare_label | json }},
+        "maxItems": {{ qc_max_items }},
+        "ctaMode": {{ qc_cta_mode | json }},
+        "ctaLabel": {{ qc_cta_label | json }},
+        "autoInjectCards": {{ qc_auto_inject | json }},
+        "showFloatingTrigger": {{ qc_show_pill | json }},
+        "highlightLowestPrice": {{ qc_highlight_price | json }},
+        "highlightDifferences": {{ qc_highlight_diff | json }},
+        "position": {{ qc_position | json }},
+        "cartUrl": {{ routes.cart_url | json }},
+        "cartAddUrl": {{ routes.cart_add_url | json }},
+        "builtins": {
+          "price": {{ qc_show_price | json }},
+          "stock": {{ qc_show_stock | json }},
+          "variantWeight": {{ qc_show_weight | json }},
+          "vendor": {{ qc_show_vendor | json }},
+          "productType": {{ qc_show_type | json }},
+          "sku": {{ qc_show_sku | json }}
+        },
+        "metafields": [
+          {% if qc_cfg.metafields != blank %}
+            {% for mf in qc_cfg.metafields %}
+              {
+                "id": {{ mf.namespace | append: '.' | append: mf.key | json }},
+                "label": {{ mf.label | default: mf.key | json }}
+              }{% unless forloop.last %},{% endunless %}
+            {% endfor %}
+          {% endif %}
+        ]
+      }
+    </script>
+
+    <script type="application/json" id="qc-products-data">
+      [
+        {% assign qc_rendered_ids = ',' %}
+        {% assign qc_has_output = false %}
+
+        {% if request.page_type == 'product' and product != blank %}
+          {% assign qc_v = product.selected_or_first_available_variant %}
+          {% assign qc_inv_qty = qc_v.inventory_quantity | default: 0 %}
+          {% assign qc_inv_mgmt = qc_v.inventory_management %}
+          {% assign qc_stock_state = 'in_stock' %}
+          {% if product.available == false %}
+            {% assign qc_stock_state = 'out_of_stock' %}
+          {% elsif qc_inv_mgmt != blank and qc_v.inventory_policy == 'deny' and qc_inv_qty > 0 and qc_inv_qty <= 5 %}
+            {% assign qc_stock_state = 'low_stock' %}
+          {% endif %}
+          {% assign qc_rendered_ids = qc_rendered_ids | append: product.id | append: ',' %}
+          {% assign qc_has_output = true %}
+          {
+            "id": {{ product.id }},
+            "handle": {{ product.handle | json }},
+            "title": {{ product.title | json }},
+            "url": {{ product.url | json }},
+            "image": {% if product.featured_image != blank %}{{ product.featured_image | image_url: width: 320 | json }}{% else %}""{% endif %},
+            "price": {{ product.price }},
+            "priceFormatted": {{ product.price | money | json }},
+            "compareAtPriceFormatted": {% if product.compare_at_price > product.price %}{{ product.compare_at_price | money | json }}{% else %}""{% endif %},
+            "available": {{ product.available | json }},
+            "stockState": {{ qc_stock_state | json }},
+            "inventoryQty": {{ qc_inv_qty }},
+            "variantId": {{ qc_v.id | default: 0 }},
+            "vendor": {{ product.vendor | json }},
+            "productType": {{ product.type | json }},
+            "sku": {{ qc_v.sku | default: '' | json }},
+            "weight": {% if qc_v.weight > 0 %}{{ qc_v.weight | weight_with_unit | json }}{% else %}""{% endif %},
+            "specs": {
+              {% if qc_cfg.metafields != blank %}
+                {% for mf in qc_cfg.metafields %}
+                  {% assign qc_mf_obj = product.metafields[mf.namespace][mf.key] %}
+                  {% assign qc_mf_val = '' %}
+                  {% if qc_mf_obj != blank %}
+                    {% assign qc_mf_val = qc_mf_obj | metafield_text %}
+                    {% if qc_mf_val == blank %}
+                      {% assign qc_mf_val = qc_mf_obj.value | default: '' %}
+                    {% endif %}
+                  {% endif %}
+                  {{ mf.namespace | append: '.' | append: mf.key | json }}: {{ qc_mf_val | strip_html | strip | json }}{% unless forloop.last %},{% endunless %}
+                {% endfor %}
+              {% endif %}
+            }
+          }
+        {% endif %}
+
+        {% if qc_source_collection != blank %}
+          {% for qc_p in qc_source_collection.products limit: 24 %}
+            {% assign qc_pid_token = ',' | append: qc_p.id | append: ',' %}
+            {% unless qc_rendered_ids contains qc_pid_token %}
+              {% if qc_has_output %},{% endif %}
+              {% assign qc_v = qc_p.selected_or_first_available_variant %}
+              {% assign qc_inv_qty = qc_v.inventory_quantity | default: 0 %}
+              {% assign qc_inv_mgmt = qc_v.inventory_management %}
+              {% assign qc_stock_state = 'in_stock' %}
+              {% if qc_p.available == false %}
+                {% assign qc_stock_state = 'out_of_stock' %}
+              {% elsif qc_inv_mgmt != blank and qc_v.inventory_policy == 'deny' and qc_inv_qty > 0 and qc_inv_qty <= 5 %}
+                {% assign qc_stock_state = 'low_stock' %}
+              {% endif %}
+              {% assign qc_rendered_ids = qc_rendered_ids | append: qc_p.id | append: ',' %}
+              {% assign qc_has_output = true %}
+              {
+                "id": {{ qc_p.id }},
+                "handle": {{ qc_p.handle | json }},
+                "title": {{ qc_p.title | json }},
+                "url": {{ qc_p.url | json }},
+                "image": {% if qc_p.featured_image != blank %}{{ qc_p.featured_image | image_url: width: 320 | json }}{% else %}""{% endif %},
+                "price": {{ qc_p.price }},
+                "priceFormatted": {{ qc_p.price | money | json }},
+                "compareAtPriceFormatted": {% if qc_p.compare_at_price > qc_p.price %}{{ qc_p.compare_at_price | money | json }}{% else %}""{% endif %},
+                "available": {{ qc_p.available | json }},
+                "stockState": {{ qc_stock_state | json }},
+                "inventoryQty": {{ qc_inv_qty }},
+                "variantId": {{ qc_v.id | default: 0 }},
+                "vendor": {{ qc_p.vendor | json }},
+                "productType": {{ qc_p.type | json }},
+                "sku": {{ qc_v.sku | default: '' | json }},
+                "weight": {% if qc_v.weight > 0 %}{{ qc_v.weight | weight_with_unit | json }}{% else %}""{% endif %},
+                "specs": {
+                  {% if qc_cfg.metafields != blank %}
+                    {% for mf in qc_cfg.metafields %}
+                      {% assign qc_mf_obj = qc_p.metafields[mf.namespace][mf.key] %}
+                      {% assign qc_mf_val = '' %}
+                      {% if qc_mf_obj != blank %}
+                        {% assign qc_mf_val = qc_mf_obj | metafield_text %}
+                        {% if qc_mf_val == blank %}
+                          {% assign qc_mf_val = qc_mf_obj.value | default: '' %}
+                        {% endif %}
+                      {% endif %}
+                      {{ mf.namespace | append: '.' | append: mf.key | json }}: {{ qc_mf_val | strip_html | strip | json }}{% unless forloop.last %},{% endunless %}
+                    {% endfor %}
+                  {% endif %}
+                }
+              }
+            {% endunless %}
+          {% endfor %}
+        {% endif %}
+      ]
+    </script>
+
     <div
-      style="
-        max-width: 1280px;
-        margin: 0 auto;
-        padding: 10px 40px 10px 16px;
-        display: flex;
+      id="qc-root"
+      style="--qc-accent: {{ qc_accent }}; --qc-surface: {{ qc_surface }}; --qc-text: {{ qc_text }};"
+    ></div>
+
+    <style>
+      #qc-root {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        color: var(--qc-text);
+      }
+
+      .qc-card-toggle {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.2;
+        border-radius: 999px;
+        border: 1px solid rgba(15, 23, 42, 0.16);
+        background: rgba(255, 255, 255, 0.94);
+        color: #111827;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        transition: all 0.16s ease;
+        backdrop-filter: blur(4px);
+      }
+
+      .qc-card-toggle:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      }
+
+      .qc-card-toggle[aria-pressed="true"] {
+        background: var(--qc-accent);
+        color: #ffffff;
+        border-color: var(--qc-accent);
+      }
+
+      .qc-card-check {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        border: 1.5px solid currentColor;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
+        font-size: 9px;
+      }
+
+      .qc-floating-pill {
+        position: fixed;
+        bottom: 20px;
+        z-index: 9990;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border: none;
+        border-radius: 999px;
+        background: var(--qc-accent);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+        transition: transform 0.18s ease, opacity 0.18s ease;
+      }
+
+      .qc-floating-pill:hover {
+        transform: translateY(-2px);
+      }
+
+      .qc-floating-pill--right {
+        right: 20px;
+      }
+
+      .qc-floating-pill--left {
+        left: 20px;
+      }
+
+      .qc-pill-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.22);
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .qc-drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.35);
+        z-index: 9995;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+
+      .qc-drawer-backdrop.is-open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .qc-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 9996;
+        background: var(--qc-surface);
+        color: var(--qc-text);
+        border-top: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.18);
+        max-height: 78vh;
+        display: flex;
+        flex-direction: column;
+        transform: translateY(104%);
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .qc-drawer.is-open {
+        transform: translateY(0);
+      }
+
+      .qc-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
         flex-wrap: wrap;
+      }
+
+      .qc-drawer-title-group {
+        display: flex;
+        align-items: center;
         gap: 10px;
-        text-align: center;
+      }
+
+      .qc-drawer-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--qc-text);
+      }
+
+      .qc-count-chip {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.07);
+        color: var(--qc-text);
+      }
+
+      .qc-drawer-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .qc-diff-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .qc-btn-ghost {
+        background: transparent;
+        border: 1px solid rgba(15, 23, 42, 0.18);
+        color: var(--qc-text);
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .qc-btn-close {
+        background: rgba(15, 23, 42, 0.06);
+        border: none;
+        color: var(--qc-text);
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .qc-drawer-body {
+        overflow: auto;
+        padding: 16px 20px 22px;
+      }
+
+      .qc-table {
+        width: 100%;
+        min-width: 560px;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .qc-table th,
+      .qc-table td {
+        padding: 10px 12px;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      }
+
+      .qc-table th.qc-spec-col,
+      .qc-table td.qc-spec-col {
+        width: 140px;
+        font-weight: 600;
+        color: rgba(15, 23, 42, 0.65);
+        position: sticky;
+        left: 0;
+        background: var(--qc-surface);
+        z-index: 1;
+      }
+
+      .qc-row-diff td:not(.qc-spec-col) {
+        background: rgba(254, 243, 199, 0.38);
+      }
+
+      .qc-product-head {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         position: relative;
-      "
-    >
-      {% if link_type != 'none' and link_url != blank and cta_text == blank %}
-        <a
-          href="{{ link_url | escape }}"
-          {% if new_tab == true %}target="_blank" rel="noopener noreferrer"{% endif %}
-          style="
-            color: {{ text_color }};
-            text-decoration: none;
-            font-weight: 500;
-            letter-spacing: 0.2px;
-          "
-        >
-          {{ msg | escape }} &rarr;
-        </a>
-      {% else %}
-        <span style="font-weight: 500; letter-spacing: 0.2px;">
-          {{ msg | escape }}
-        </span>
+      }
 
-        {% if link_type != 'none' and cta_text != blank and link_url != blank %}
-          <a
-            href="{{ link_url | escape }}"
-            {% if new_tab == true %}target="_blank" rel="noopener noreferrer"{% endif %}
-            style="
-              display: inline-block;
-              background-color: {{ btn_bg }};
-              color: {{ btn_text }};
-              font-size: 12px;
-              font-weight: 700;
-              padding: 4px 12px;
-              border-radius: 999px;
-              text-decoration: none;
-              white-space: nowrap;
-              line-height: 1.3;
-              transition: opacity 0.15s ease;
-            "
-            onmouseover="this.style.opacity='0.88'"
-            onmouseout="this.style.opacity='1'"
-          >
-            {{ cta_text | escape }}
-          </a>
-        {% endif %}
-      {% endif %}
+      .qc-product-remove {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background: rgba(15, 23, 42, 0.08);
+        border: none;
+        color: var(--qc-text);
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        font-size: 14px;
+        line-height: 1;
+        cursor: pointer;
+      }
 
-      {% if dismissible == true %}
-        <button
-          type="button"
-          id="ab-close-btn"
-          aria-label="Close announcement"
-          style="
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: transparent;
-            border: none;
-            color: {{ text_color }};
-            opacity: 0.75;
-            font-size: 18px;
-            line-height: 1;
-            cursor: pointer;
-            padding: 4px 8px;
-          "
-        >
-          &times;
-        </button>
-      {% endif %}
-    </div>
-  </div>
+      .qc-product-thumb {
+        width: 72px;
+        height: 72px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: #f3f4f6;
+      }
 
-  <script>
-    (function() {
-      function initAnnouncementBar() {
-        var bar = document.getElementById('ab-top-bar');
-        if (!bar || bar.dataset.initialized) return;
-        bar.dataset.initialized = 'true';
+      .qc-product-name {
+        color: var(--qc-text);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 13px;
+        line-height: 1.35;
+        padding-right: 24px;
+      }
 
-        var storageKey = 'ab_dismissed_' + (bar.dataset.msgKey || 'default');
-        var isDismissible = bar.dataset.dismissible === 'true';
+      .qc-product-name:hover {
+        text-decoration: underline;
+      }
 
-        if (isDismissible) {
-          try {
-            if (window.sessionStorage.getItem(storageKey) === '1') {
-              return;
+      .qc-price-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .qc-price-now {
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .qc-price-old {
+        font-size: 12px;
+        text-decoration: line-through;
+        opacity: 0.55;
+      }
+
+      .qc-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      .qc-badge--best {
+        color: #047857;
+        background: #ecfdf5;
+      }
+
+      .qc-badge--in {
+        color: #047857;
+        background: #ecfdf5;
+      }
+
+      .qc-badge--low {
+        color: #b45309;
+        background: #fffbeb;
+      }
+
+      .qc-badge--out {
+        color: #991b1b;
+        background: #fef2f2;
+      }
+
+      .qc-cta-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        max-width: 190px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: none;
+        background: var(--qc-accent);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+      }
+
+      .qc-cta-btn:hover {
+        opacity: 0.9;
+      }
+
+      .qc-cta-btn[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .qc-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .qc-picker-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        border-radius: 10px;
+        background: var(--qc-surface);
+        color: var(--qc-text);
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      .qc-picker-card.is-selected {
+        border-color: var(--qc-accent);
+        box-shadow: 0 0 0 1px var(--qc-accent);
+      }
+
+      .qc-picker-card img {
+        width: 44px;
+        height: 44px;
+        object-fit: cover;
+        border-radius: 6px;
+        flex-shrink: 0;
+        background: #f3f4f6;
+      }
+
+      .qc-picker-meta {
+        min-width: 0;
+        font-size: 12px;
+      }
+
+      .qc-picker-meta strong {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .qc-empty-note {
+        font-size: 13px;
+        opacity: 0.72;
+        margin: 0 0 10px;
+      }
+
+      @media (max-width: 640px) {
+        .qc-drawer-header,
+        .qc-drawer-body {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .qc-floating-pill {
+          bottom: 14px;
+          padding: 9px 14px;
+          font-size: 12px;
+        }
+        .qc-floating-pill--right {
+          right: 14px;
+        }
+        .qc-floating-pill--left {
+          left: 14px;
+        }
+      }
+    </style>
+
+    <script>
+      (function() {
+        var configEl = document.getElementById('qc-config-data');
+        var dataEl = document.getElementById('qc-products-data');
+        var root = document.getElementById('qc-root');
+        if (!configEl || !dataEl || !root || root.dataset.qcInit) return;
+        root.dataset.qcInit = '1';
+
+        var cfg, products;
+        try {
+          cfg = JSON.parse(configEl.textContent || '{}');
+          products = JSON.parse(dataEl.textContent || '[]');
+        } catch (e) {
+          return;
+        }
+
+        if (!products || products.length === 0) return;
+
+        var STORAGE_KEY = 'qc_selected_handles_v1';
+        var byHandle = {};
+        for (var i = 0; i < products.length; i++) {
+          byHandle[products[i].handle] = products[i];
+        }
+
+        var selected = [];
+        try {
+          var saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+          if (Array.isArray(saved)) {
+            for (var s = 0; s < saved.length; s++) {
+              if (byHandle[saved[s]] && selected.indexOf(saved[s]) === -1) {
+                selected.push(saved[s]);
+              }
             }
+          }
+        } catch (e) {}
+
+        if (cfg.pageType === 'product' && cfg.currentHandle && byHandle[cfg.currentHandle]) {
+          if (selected.indexOf(cfg.currentHandle) === -1) {
+            selected.unshift(cfg.currentHandle);
+          }
+        }
+        selected = selected.slice(0, cfg.maxItems || 3);
+
+        var isOpen = false;
+        var highlightDiff = false;
+        var showPicker = false;
+        var cardButtons = {};
+
+        function persist() {
+          try {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
           } catch (e) {}
         }
 
-        if (document.body && bar.parentNode !== document.body) {
-          document.body.insertBefore(bar, document.body.firstChild);
+        function esc(str) {
+          return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
         }
 
-        bar.style.display = 'block';
+        function toggleHandle(handle) {
+          var idx = selected.indexOf(handle);
+          if (idx !== -1) {
+            selected.splice(idx, 1);
+          } else {
+            if (selected.length >= (cfg.maxItems || 3)) {
+              selected.shift();
+            }
+            selected.push(handle);
+            if (selected.length >= 2) {
+              isOpen = true;
+              showPicker = false;
+            }
+          }
+          persist();
+          syncCardButtons();
+          renderUI();
+        }
 
-        var closeBtn = document.getElementById('ab-close-btn');
-        if (closeBtn) {
-          closeBtn.addEventListener('click', function() {
-            bar.style.display = 'none';
-            try {
-              window.sessionStorage.setItem(storageKey, '1');
-            } catch (e) {}
+        function syncCardButtons() {
+          Object.keys(cardButtons).forEach(function(handle) {
+            var active = selected.indexOf(handle) !== -1;
+            cardButtons[handle].forEach(function(btn) {
+              btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+              var icon = btn.querySelector('.qc-card-check');
+              if (icon) icon.textContent = active ? '✓' : '';
+            });
           });
         }
-      }
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAnnouncementBar);
-      } else {
-        initAnnouncementBar();
-      }
-    })();
-  </script>
+        function injectCollectionButtons() {
+          if (!cfg.autoInjectCards || cfg.pageType !== 'collection') return;
+          var anchors = document.querySelectorAll('a[href*="/products/"]');
+          var seenContainers = [];
+
+          for (var a = 0; a < anchors.length; a++) {
+            var link = anchors[a];
+            if (link.closest('#qc-root')) continue;
+            var href = link.getAttribute('href') || '';
+            var match = href.match(/\/products\/([^/?#]+)/);
+            if (!match) continue;
+            var handle = decodeURIComponent(match[1]);
+            if (!byHandle[handle]) continue;
+
+            var card = link.closest('.card-wrapper, .grid__item, .product-card, .product-item, li, article');
+            if (!card || seenContainers.indexOf(card) !== -1) continue;
+            if (card.querySelector('.qc-card-toggle')) continue;
+            seenContainers.push(card);
+
+            var posStyle = window.getComputedStyle(card).position;
+            if (posStyle === 'static') {
+              card.style.position = 'relative';
+            }
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'qc-card-toggle';
+            btn.setAttribute('aria-pressed', selected.indexOf(handle) !== -1 ? 'true' : 'false');
+            btn.setAttribute('aria-label', (cfg.compareLabel || 'Compare') + ' ' + byHandle[handle].title);
+            btn.innerHTML = '<span class="qc-card-check">' + (selected.indexOf(handle) !== -1 ? '✓' : '') + '</span><span>' + esc(cfg.compareLabel || 'Compare') + '</span>';
+
+            (function(h) {
+              btn.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                toggleHandle(h);
+              });
+            })(handle);
+
+            card.appendChild(btn);
+            if (!cardButtons[handle]) cardButtons[handle] = [];
+            cardButtons[handle].push(btn);
+          }
+        }
+
+        function buildRows(items) {
+          var rows = [];
+
+          if (cfg.builtins.price) {
+            var minPrice = Infinity;
+            for (var p = 0; p < items.length; p++) {
+              if (items[p].price < minPrice) minPrice = items[p].price;
+            }
+            var priceVals = items.map(function(item) {
+              var best = cfg.highlightLowestPrice && items.length >= 2 && item.price === minPrice;
+              var html = '<div class="qc-price-row"><span class="qc-price-now">' + esc(item.priceFormatted) + '</span>';
+              if (item.compareAtPriceFormatted) {
+                html += '<span class="qc-price-old">' + esc(item.compareAtPriceFormatted) + '</span>';
+              }
+              if (best) {
+                html += '<span class="qc-badge qc-badge--best">Best price</span>';
+              }
+              html += '</div>';
+              return { raw: String(item.price), html: html };
+            });
+            rows.push({ label: 'Price', cells: priceVals });
+          }
+
+          if (cfg.builtins.stock) {
+            rows.push({
+              label: 'Availability',
+              cells: items.map(function(item) {
+                if (item.stockState === 'out_of_stock') {
+                  return { raw: 'out', html: '<span class="qc-badge qc-badge--out">Sold out</span>' };
+                }
+                if (item.stockState === 'low_stock') {
+                  return { raw: 'low_' + item.inventoryQty, html: '<span class="qc-badge qc-badge--low">Only ' + esc(item.inventoryQty) + ' left</span>' };
+                }
+                return { raw: 'in', html: '<span class="qc-badge qc-badge--in">In stock</span>' };
+              })
+            });
+          }
+
+          if (cfg.metafields && cfg.metafields.length > 0) {
+            cfg.metafields.forEach(function(mf) {
+              rows.push({
+                label: mf.label,
+                cells: items.map(function(item) {
+                  var val = (item.specs && item.specs[mf.id]) ? item.specs[mf.id] : '—';
+                  return { raw: String(val), html: esc(val) };
+                })
+              });
+            });
+          }
+
+          if (cfg.builtins.variantWeight) {
+            rows.push({
+              label: 'Weight',
+              cells: items.map(function(item) {
+                var val = item.weight || '—';
+                return { raw: val, html: esc(val) };
+              })
+            });
+          }
+
+          if (cfg.builtins.vendor) {
+            rows.push({
+              label: 'Vendor',
+              cells: items.map(function(item) {
+                var val = item.vendor || '—';
+                return { raw: val, html: esc(val) };
+              })
+            });
+          }
+
+          if (cfg.builtins.productType) {
+            rows.push({
+              label: 'Type',
+              cells: items.map(function(item) {
+                var val = item.productType || '—';
+                return { raw: val, html: esc(val) };
+              })
+            });
+          }
+
+          if (cfg.builtins.sku) {
+            rows.push({
+              label: 'SKU',
+              cells: items.map(function(item) {
+                var val = item.sku || '—';
+                return { raw: val, html: esc(val) };
+              })
+            });
+          }
+
+          return rows;
+        }
+
+        function isRowDifferent(row) {
+          if (row.cells.length < 2) return false;
+          var first = row.cells[0].raw;
+          for (var i = 1; i < row.cells.length; i++) {
+            if (row.cells[i].raw !== first) return true;
+          }
+          return false;
+        }
+
+        function addToCart(variantId, btn) {
+          if (!variantId) return;
+          btn.disabled = true;
+          btn.textContent = 'Adding...';
+          fetch((cfg.cartAddUrl || '/cart/add') + '.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: [{ id: Number(variantId), quantity: 1 }] })
+          })
+            .then(function(res) {
+              if (!res.ok) throw new Error('Failed');
+              btn.textContent = 'Added! View cart';
+              btn.disabled = false;
+              btn.onclick = function() {
+                window.location.href = cfg.cartUrl || '/cart';
+              };
+            })
+            .catch(function() {
+              btn.textContent = cfg.ctaLabel || 'Add to cart';
+              btn.disabled = false;
+            });
+        }
+
+        function renderUI() {
+          var items = selected.map(function(h) { return byHandle[h]; }).filter(Boolean);
+          var pillClass = cfg.position === 'bottom-left' ? 'qc-floating-pill--left' : 'qc-floating-pill--right';
+          var html = '';
+
+          if (cfg.showFloatingTrigger || selected.length > 0) {
+            html += '<button type="button" class="qc-floating-pill ' + pillClass + '" id="qc-open-pill">';
+            html += '<span>' + esc(cfg.title || 'Quick Compare') + '</span>';
+            html += '<span class="qc-pill-badge">' + items.length + '/' + (cfg.maxItems || 3) + '</span>';
+            html += '</button>';
+          }
+
+          html += '<div class="qc-drawer-backdrop' + (isOpen ? ' is-open' : '') + '" id="qc-backdrop"></div>';
+          html += '<div class="qc-drawer' + (isOpen ? ' is-open' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(cfg.title || 'Quick Compare') + '">';
+
+          html += '<div class="qc-drawer-header">';
+          html += '<div class="qc-drawer-title-group">';
+          html += '<h3 class="qc-drawer-title">' + esc(cfg.title || 'Quick Compare') + '</h3>';
+          html += '<span class="qc-count-chip">' + items.length + ' / ' + (cfg.maxItems || 3) + ' selected</span>';
+          html += '</div>';
+          html += '<div class="qc-drawer-actions">';
+
+          if (cfg.highlightDifferences && items.length >= 2) {
+            html += '<label class="qc-diff-toggle"><input type="checkbox" id="qc-diff-cb"' + (highlightDiff ? ' checked' : '') + ' />Highlight differences</label>';
+          }
+
+          if (products.length > items.length) {
+            html += '<button type="button" class="qc-btn-ghost" id="qc-toggle-picker">' + (showPicker ? 'Hide product list' : '+ Add / change items') + '</button>';
+          }
+
+          if (items.length > 0) {
+            html += '<button type="button" class="qc-btn-ghost" id="qc-clear-btn">Clear</button>';
+          }
+
+          html += '<button type="button" class="qc-btn-close" id="qc-close-btn" aria-label="Close">&times;</button>';
+          html += '</div></div>';
+
+          html += '<div class="qc-drawer-body">';
+
+          if (showPicker || items.length < 2) {
+            html += '<p class="qc-empty-note">Select 2–' + (cfg.maxItems || 3) + ' products from this collection to compare side by side.</p>';
+            html += '<div class="qc-picker-grid">';
+            for (var pk = 0; pk < products.length; pk++) {
+              var prod = products[pk];
+              var isSel = selected.indexOf(prod.handle) !== -1;
+              html += '<button type="button" class="qc-picker-card' + (isSel ? ' is-selected' : '') + '" data-qc-pick="' + esc(prod.handle) + '">';
+              if (prod.image) {
+                html += '<img src="' + esc(prod.image) + '" alt="' + esc(prod.title) + '" loading="lazy" />';
+              }
+              html += '<div class="qc-picker-meta"><strong>' + esc(prod.title) + '</strong><span>' + esc(prod.priceFormatted) + '</span></div>';
+              html += '</button>';
+            }
+            html += '</div>';
+          }
+
+          if (items.length > 0) {
+            var rows = buildRows(items);
+            html += '<table class="qc-table" style="margin-top:' + ((showPicker || items.length < 2) ? '16px' : '0') + ';">';
+            html += '<thead><tr><th class="qc-spec-col">Product</th>';
+            for (var h = 0; h < items.length; h++) {
+              var it = items[h];
+              html += '<th><div class="qc-product-head">';
+              html += '<button type="button" class="qc-product-remove" data-qc-remove="' + esc(it.handle) + '" aria-label="Remove ' + esc(it.title) + '">&times;</button>';
+              if (it.image) {
+                html += '<a href="' + esc(it.url) + '"><img class="qc-product-thumb" src="' + esc(it.image) + '" alt="' + esc(it.title) + '" loading="lazy" /></a>';
+              }
+              html += '<a class="qc-product-name" href="' + esc(it.url) + '">' + esc(it.title) + '</a>';
+              html += '</div></th>';
+            }
+            html += '</tr></thead><tbody>';
+
+            for (var r = 0; r < rows.length; r++) {
+              var diffClass = highlightDiff && isRowDifferent(rows[r]) ? ' qc-row-diff' : '';
+              html += '<tr class="' + diffClass + '"><td class="qc-spec-col">' + esc(rows[r].label) + '</td>';
+              for (var c = 0; c < rows[r].cells.length; c++) {
+                html += '<td>' + rows[r].cells[c].html + '</td>';
+              }
+              html += '</tr>';
+            }
+
+            html += '<tr><td class="qc-spec-col">Action</td>';
+            for (var cta = 0; cta < items.length; cta++) {
+              var pItem = items[cta];
+              html += '<td>';
+              if (!pItem.available) {
+                html += '<button type="button" class="qc-cta-btn" disabled>Sold out</button>';
+              } else if (cfg.ctaMode === 'checkout' && pItem.variantId) {
+                html += '<a class="qc-cta-btn" href="/cart/' + esc(pItem.variantId) + ':1">' + esc(cfg.ctaLabel || 'Buy now') + '</a>';
+              } else if (cfg.ctaMode === 'product_page') {
+                html += '<a class="qc-cta-btn" href="' + esc(pItem.url) + '">' + esc(cfg.ctaLabel || 'View product') + '</a>';
+              } else {
+                html += '<button type="button" class="qc-cta-btn" data-qc-atc="' + esc(pItem.variantId) + '">' + esc(cfg.ctaLabel || 'Add to cart') + '</button>';
+              }
+              html += '</td>';
+            }
+            html += '</tr></tbody></table>';
+          }
+
+          html += '</div></div>';
+          root.innerHTML = html;
+
+          var pill = document.getElementById('qc-open-pill');
+          if (pill) {
+            pill.addEventListener('click', function() {
+              isOpen = !isOpen;
+              renderUI();
+            });
+          }
+
+          var backdrop = document.getElementById('qc-backdrop');
+          if (backdrop) {
+            backdrop.addEventListener('click', function() {
+              isOpen = false;
+              renderUI();
+            });
+          }
+
+          var closeBtn = document.getElementById('qc-close-btn');
+          if (closeBtn) {
+            closeBtn.addEventListener('click', function() {
+              isOpen = false;
+              renderUI();
+            });
+          }
+
+          var clearBtn = document.getElementById('qc-clear-btn');
+          if (clearBtn) {
+            clearBtn.addEventListener('click', function() {
+              selected = [];
+              persist();
+              syncCardButtons();
+              renderUI();
+            });
+          }
+
+          var diffCb = document.getElementById('qc-diff-cb');
+          if (diffCb) {
+            diffCb.addEventListener('change', function() {
+              highlightDiff = diffCb.checked;
+              renderUI();
+            });
+          }
+
+          var pickerBtn = document.getElementById('qc-toggle-picker');
+          if (pickerBtn) {
+            pickerBtn.addEventListener('click', function() {
+              showPicker = !showPicker;
+              renderUI();
+            });
+          }
+
+          root.querySelectorAll('[data-qc-remove]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+              toggleHandle(btn.getAttribute('data-qc-remove'));
+            });
+          });
+
+          root.querySelectorAll('[data-qc-pick]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+              toggleHandle(btn.getAttribute('data-qc-pick'));
+            });
+          });
+
+          root.querySelectorAll('[data-qc-atc]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+              addToCart(btn.getAttribute('data-qc-atc'), btn);
+            });
+          });
+        }
+
+        document.addEventListener('keydown', function(ev) {
+          if (ev.key === 'Escape' && isOpen) {
+            isOpen = false;
+            renderUI();
+          }
+        });
+
+        function init() {
+          injectCollectionButtons();
+          renderUI();
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', init);
+        } else {
+          init();
+        }
+      })();
+    </script>
+  {% endif %}
 {% endif %}
 
 {% schema %}
 {
-  "name": "Announcement Bar",
+  "name": "QuickCompare Product Drawer",
   "target": "body",
   "settings": []
 }
